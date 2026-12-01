@@ -23,7 +23,9 @@ const Tree = struct {
         self.allocator.destroy(node);
     }
 
-    fn insert(self: *Tree, keys: []const u8) void {}
+    fn insert(self: *Tree, key: []const u8) void {
+        // only want to branch the tree on bits that distinguish the number utf-8 codes
+    }
 };
 
 pub fn main(init: std.process.Init) !void {
