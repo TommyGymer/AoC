@@ -1,29 +1,94 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Cache = struct {
+    cache: [3]?*Tree.Node = [_]?*Tree.Node{
+        null,
+        null,
+        null,
+    },
+
+    fn update_v2(self: *Cache, node: *Tree.Node) void {
+        var inCache = false;
+
+        for (self.cache) |maybe| {
+            if (maybe) |item| {
+                if (item == node) {
+                    inCache = true;
+                }
+            }
+        }
+
+        if (inCache) {
+            std.mem.sort(?*Tree.Node, &self.cache, {}, Tree.Node.comp);
+        } else {
+            var arr: [4]?*Tree.Node = undefined;
+            @memset(&arr, null);
+
+            for (0..3) |i| {
+                arr[i] = self.cache[i];
+            }
+            arr[3] = node;
+            std.mem.sort(?*Tree.Node, &arr, {}, Tree.Node.comp);
+            for (0..3) |i| {
+                self.cache[i] = arr[i];
+            }
+        }
+    }
+};
+
 const Tree = struct {
     root: *Node,
     pool: std.heap.memory_pool.Extra(Node, .{ .alignment = null, .growable = true }),
+    cache: Cache,
 
     const Node = struct {
-        key: u8,
-        value: u32,
-        subtrees: [10]*Node,
+        key: u8 = 0,
+        value: u32 = 0,
+        subtrees: [10]?*Node = [_]?*Node{ null, null, null, null, null, null, null, null, null, null },
+        parent: ?*Node = null,
 
         pub fn format(self: *Node, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-            try writer.print("{d}", .{self.subtrees.len});
+            if (self.parent) |node| {
+                try writer.print("{f}{c}", .{ node, self.key });
+            } else {
+                try writer.print("{c}", .{self.key});
+            }
+        }
+
+        pub fn number(self: *Node) u64 {
+            if (self.parent) |node| {
+                // std.log.info("self.key = {c}", .{self.key});
+                return (self.key & 0xf) + (@as(u64, node.number()) * 10);
+            } else {
+                return 0;
+            }
+        }
+
+        pub fn comp(_: void, a: ?*Node, b: ?*Node) bool {
+            if (a) |A| {
+                if (b) |B| {
+                    return A.value < B.value;
+                } else {
+                    return true;
+                }
+            } else {
+                return false;
+            }
         }
     };
 
     fn init() !Tree {
         var pool = try std.heap.MemoryPool(Tree.Node).initCapacity(std.heap.page_allocator, std.heap.pageSize() / @sizeOf(Tree.Node));
 
-        return .{ .root = try pool.create(std.heap.page_allocator), .pool = pool };
+        const root = try pool.create(std.heap.page_allocator);
+        root.* = .{};
+
+        return .{ .root = root, .pool = pool, .cache = .{} };
     }
 
     fn deinit(self: *Tree) void {
         self.freeSubtree(self.root);
-        self.pool.destroy(self.root);
     }
 
     fn freeSubtree(self: *Tree, maybe: ?*Node) void {
@@ -39,17 +104,23 @@ const Tree = struct {
         var node = self.root;
 
         for (key) |char| {
+            // std.log.info("{*}", .{node});
             const digit = char & 0xf;
+            std.debug.assert(digit < node.subtrees.len);
             const maybe = node.subtrees[digit];
             if (maybe) |next| {
-                node.value += 1;
+                // std.log.info("{d}", .{node.value});
                 node = next;
+                node.value += 1;
             } else {
                 const new_node = try self.pool.create(std.heap.page_allocator);
+                new_node.* = .{ .value = 1, .key = char, .parent = node };
                 node.subtrees[digit] = new_node;
                 node = new_node;
             }
         }
+
+        self.cache.update_v2(node);
     }
 
     pub fn format(self: *const Tree, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -76,9 +147,31 @@ pub fn main(init: std.process.Init) !void {
 
     for (0..(memmap.memory.len / 4)) |i| {
         const b = memmap.memory[i * 4 .. i * 4 + 3];
+        // std.log.info("{s}", .{b});
 
         try tree.insert(b);
     }
 
-    std.log.defaultLog(std.log.Level.info, std.log.default_log_scope, "{f}", .{tree});
+    std.log.info("{f}, {f}, {f}", .{ tree.cache.cache[0].?, tree.cache.cache[1].?, tree.cache.cache[2].? });
+    std.log.info("{d}, {d}, {d}", .{ tree.cache.cache[0].?.value, tree.cache.cache[1].?.value, tree.cache.cache[2].?.value });
+    std.log.info("{d}", .{tree.cache.cache[0].?.number() * tree.cache.cache[1].?.number() * tree.cache.cache[2].?.number()});
+}
+
+test "example" {
+    var tree = try Tree.init();
+    defer tree.deinit();
+
+    const data = "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76\n";
+
+    for (0..(data.len / 3)) |i| {
+        const b = data[i * 3 .. i * 3 + 2];
+        std.log.warn("{s}", .{b});
+
+        try tree.insert(b);
+    }
+
+    try std.testing.expectEqual(55, tree.cache.cache[0].?.number());
+    try std.testing.expectEqual(78, tree.cache.cache[2].?.number());
+    try std.testing.expectEqual(45, tree.cache.cache[1].?.number());
+    try std.testing.expectEqual(193050, tree.cache.cache[0].?.number() * tree.cache.cache[1].?.number() * tree.cache.cache[2].?.number());
 }
