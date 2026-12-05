@@ -76,6 +76,31 @@ const Tree = struct {
                 return false;
             }
         }
+
+        fn findSmallest(self: *Node) [3]?*Node {
+            var hasSubnodes = false;
+
+            var arr: [30]?*Node = undefined;
+            @memset(&arr, null);
+
+            for (self.subtrees, 0..) |maybe, i| {
+                if (maybe) |subnode| {
+                    hasSubnodes = true;
+                    const smallestFromSubnode = subnode.findSmallest();
+                    for (0..3) |j| {
+                        arr[i + j] = smallestFromSubnode[j];
+                    }
+                }
+            }
+
+            if (hasSubnodes) {
+                std.mem.sort(?*Node, &arr, {}, comp);
+                std.log.warn("{any}", .{arr});
+                return arr[0..3].*;
+            } else {
+                return [_]?*Node{ self, null, null };
+            }
+        }
     };
 
     fn init() !Tree {
@@ -155,6 +180,9 @@ pub fn main(init: std.process.Init) !void {
     std.log.info("{f}, {f}, {f}", .{ tree.cache.cache[0].?, tree.cache.cache[1].?, tree.cache.cache[2].? });
     std.log.info("{d}, {d}, {d}", .{ tree.cache.cache[0].?.value, tree.cache.cache[1].?.value, tree.cache.cache[2].?.value });
     std.log.info("{d}", .{tree.cache.cache[0].?.number() * tree.cache.cache[1].?.number() * tree.cache.cache[2].?.number()});
+
+    const smallest = tree.root.findSmallest();
+    std.log.info("{f} {f} {f}", .{ smallest[0].?, smallest[1].?, smallest[2].? });
 }
 
 test "example" {
@@ -170,8 +198,6 @@ test "example" {
         try tree.insert(b);
     }
 
-    try std.testing.expectEqual(55, tree.cache.cache[0].?.number());
-    try std.testing.expectEqual(78, tree.cache.cache[2].?.number());
-    try std.testing.expectEqual(45, tree.cache.cache[1].?.number());
-    try std.testing.expectEqual(193050, tree.cache.cache[0].?.number() * tree.cache.cache[1].?.number() * tree.cache.cache[2].?.number());
+    const smallest = tree.root.findSmallest();
+    try std.testing.expectEqualSlices(u64, &[3]u64{ 45, 78, 55 }, &[3]u64{ smallest[0].?.number(), smallest[1].?.number(), smallest[2].?.number() });
 }
