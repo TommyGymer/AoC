@@ -45,11 +45,41 @@ const Map = struct {
         }
     }
 
+    inline fn findRotatedSquares(self: *const Map, x: usize, y: usize) u64 {
+        if (self.isTree(x, y)) {
+            var count: u64 = 0;
+
+            for (0..self.n - x) |X| {
+                for (1..self.n - y) |Y| {
+                    if (y >= Y and y >= X and x >= X and y >= (X + Y)) {
+                        if (self.isTree(X, y - Y) and self.isTree(x + Y, y - X) and self.isTree(x - X + Y, y - X - Y)) {
+                            count += 1;
+                        }
+                    }
+                }
+            }
+
+            return count;
+        } else {
+            return 0;
+        }
+    }
+
     fn totalSquares(self: *const Map) u64 {
         var count: u64 = 0;
         for (0..self.n) |y| {
             for (0..self.n) |x| {
                 count += self.findSquares(x, y);
+            }
+        }
+        return count;
+    }
+
+    fn totalRotatedSquares(self: *const Map) u64 {
+        var count: u64 = 0;
+        for (0..self.n) |y| {
+            for (0..self.n) |x| {
+                count += self.findRotatedSquares(x, y);
             }
         }
         return count;
@@ -75,6 +105,8 @@ pub fn main(init: std.process.Init) !void {
     const map = Map.init(memmap.memory);
 
     std.log.info("found {d} squares", .{map.totalSquares()});
+
+    std.log.info("found {d} rotated squares", .{map.totalRotatedSquares()});
 }
 
 test "example0" {
@@ -121,4 +153,25 @@ test "example8" {
     const data = "#####\n#####\n#####\n#####\n#####\n";
     const map = Map.init(data);
     try std.testing.expectEqual(30, map.totalSquares());
+}
+
+test "example9" {
+    const data = "#...#\n.....\n.....\n.....\n#...#\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(1, map.totalRotatedSquares());
+}
+test "example10" {
+    const data = ".#...\n....#\n.....\n#....\n...#.\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(1, map.totalRotatedSquares());
+}
+test "example11" {
+    const data = "..#..\n.....\n#...#\n.....\n..#..\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(1, map.totalRotatedSquares());
+}
+test "example12" {
+    const data = "....#..\n.......\n#......\n.......\n......#\n.......\n..#....\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(1, map.totalRotatedSquares());
 }
