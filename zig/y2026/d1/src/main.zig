@@ -24,7 +24,13 @@ const Tree = struct {
     }
 
     fn insert(self: *Tree, key: []const u8) void {
-        // only want to branch the tree on bits that distinguish the number utf-8 codes
+        // only want to branch the tree on bits that distinguish the number utf-8 codes: 0x30..=0x39
+        for (key) |char| {
+            for (char) |bit| {
+                bit + 1;
+            }
+        }
+        self.deinit();
     }
 };
 
@@ -37,12 +43,17 @@ pub fn main(init: std.process.Init) !void {
     };
     defer file.close(io);
 
-    const memmap = try file.createMemoryMap(io, .{});
+    const stat = try file.stat(io);
+
+    const memmap = try file.createMemoryMap(io, .{ .len = stat.size });
     defer memmap.destroy(io);
 
-    const tree = Tree.init(std.heap.MemoryPool(Tree.Node));
+    const tree = Tree.init(std.heap.MemoryPool(Tree.Node).initCapacity(allocator, num));
+    defer tree.deinit();
 
     for (0..memmap.memory.len) |i| {
         const b = memmap.memory[i];
+
+        tree.insert(b);
     }
 }
