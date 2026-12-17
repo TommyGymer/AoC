@@ -1,6 +1,11 @@
 const std = @import("std");
 const Io = std.Io;
 
+
+const Button = struct {
+    const Type = enum {Number, Multiplier, Divisor, }        
+};
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
 
