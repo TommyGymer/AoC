@@ -1,2 +1,4 @@
 *.txt
 target
+zig/y2026/d1/.zig-cache
+zig/y2026/d1/zig-out
