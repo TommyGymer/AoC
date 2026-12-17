@@ -18,7 +18,11 @@ const Map = struct {
 
     inline fn isTree(self: *const Map, x: usize, y: usize) bool {
         // add an extra to the length of each row to account for \n
-        return self.buffer[x + y * (self.n + 1)] == '#';
+        if ((x + y * (self.n + 1)) < self.buffer.len) {
+            return self.buffer[x + y * (self.n + 1)] == '#';
+        } else {
+            return false;
+        }
     }
 
     inline fn findSquares(self: *const Map, x: usize, y: usize) u64 {
@@ -47,12 +51,16 @@ const Map = struct {
 
     inline fn findRotatedSquares(self: *const Map, x: usize, y: usize) u64 {
         if (self.isTree(x, y)) {
+            // std.log.warn("checking tree at {d}, {d}", .{x, y});
             var count: u64 = 0;
 
-            for (0..self.n - x) |X| {
+            for (0..x + 1) |X| {
                 for (1..self.n - y) |Y| {
-                    if (y >= Y and y >= X and x >= X and y >= (X + Y)) {
-                        if (self.isTree(X, y - Y) and self.isTree(x + Y, y - X) and self.isTree(x - X + Y, y - X - Y)) {
+                    if (x >= X) {
+                        // std.log.warn("top left {d}, {d} was {any}", .{ x - X, y + Y, self.isTree(x - X, y + Y) });
+                        // std.log.warn("bottom left {d}, {d} was {any}", .{ x + Y, y + X, self.isTree(x + Y, y + X) });
+                        // std.log.warn("bottom right {d}, {d} was {any}", .{ x + X, y + X + Y, self.isTree(x + Y - X, y + X + Y) });
+                        if (self.isTree(x - X, y + Y) and self.isTree(x + Y, y + X) and self.isTree(x + Y - X, y + X + Y)) {
                             count += 1;
                         }
                     }
@@ -174,4 +182,24 @@ test "example12" {
     const data = "....#..\n.......\n#......\n.......\n......#\n.......\n..#....\n";
     const map = Map.init(data);
     try std.testing.expectEqual(1, map.totalRotatedSquares());
+}
+test "example13" {
+    const data = "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(6, map.totalRotatedSquares());
+}
+test "example14" {
+    const data = "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(6, map.totalRotatedSquares());
+}
+test "example15" {
+    const data = "#.###\n.##.#\n##.##\n.#.#.\n.##.#\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(5, map.totalRotatedSquares());
+}
+test "example16" {
+    const data = "#######\n#######\n#######\n#######\n#######\n#######\n#######\n";
+    const map = Map.init(data);
+    try std.testing.expectEqual(196, map.totalRotatedSquares());
 }
