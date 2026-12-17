@@ -26,9 +26,7 @@ const Tree = struct {
     fn insert(self: *Tree, key: []const u8) void {
         // only want to branch the tree on bits that distinguish the number utf-8 codes: 0x30..=0x39
         for (key) |char| {
-            for (char) |bit| {
-                bit + 1;
-            }
+            const digit = char & 0xf;
         }
         self.deinit();
     }
@@ -48,7 +46,9 @@ pub fn main(init: std.process.Init) !void {
     const memmap = try file.createMemoryMap(io, .{ .len = stat.size });
     defer memmap.destroy(io);
 
-    const tree = Tree.init(std.heap.MemoryPool(Tree.Node).initCapacity(allocator, num));
+    const allocator = std.heap.PageAllocator;
+
+    const tree = Tree.init(std.heap.MemoryPool(Tree.Node).initCapacity(allocator, std.heap.pageSize() / @sizeOf(Tree.Node)));
     defer tree.deinit();
 
     for (0..memmap.memory.len) |i| {
