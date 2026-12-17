@@ -1,6 +1,31 @@
 const std = @import("std");
 const Io = std.Io;
 
+const Tree = struct {
+    root: ?*Node = null,
+    allocator: std.mem.Allocator,
+
+    const Node = struct { key: u8, value: u32, left: *Node, right: *Node };
+
+    fn init(allocator: std.mem.Allocator) Tree {
+        return .{ .allocator = allocator };
+    }
+
+    fn deinit(self: *Tree) void {
+        self.freeSubtree(self.root);
+        self.root = null;
+    }
+
+    fn freeSubtree(self: *Tree, maybe: ?*Node) void {
+        const node = maybe orelse return;
+        freeSubtree(self, node.left);
+        freeSubtree(self, node.right);
+        self.allocator.destroy(node);
+    }
+
+    fn insert(self: *Tree, keys: []const u8) void {}
+};
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
 
@@ -10,7 +35,12 @@ pub fn main(init: std.process.Init) !void {
     };
     defer file.close(io);
 
-    const buf = [512]u8;
+    const memmap = try file.createMemoryMap(io, .{});
+    defer memmap.destroy(io);
 
-    const reader = file.reader(io, buf);
+    const tree = Tree.init(std.heap.MemoryPool(Tree.Node));
+
+    for (0..memmap.memory.len) |i| {
+        const b = memmap.memory[i];
+    }
 }
