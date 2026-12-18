@@ -86,6 +86,10 @@ const Button = struct {
                 return acc / 10;
             },
             Type.Map => {
+                if (acc == self.value) {
+                    return self.to;
+                }
+                if (acc == 0) return acc;
                 const size = std.math.log10_int(acc);
                 var new = acc;
                 for (0..size + 1) |i| {
@@ -97,6 +101,7 @@ const Button = struct {
                 return new;
             },
             Type.Octal => {
+                if (acc == 0) return acc;
                 const size = std.math.log(u64, 8, acc);
                 var new: u64 = 0;
                 for (0..size + 1) |i| {
@@ -141,16 +146,45 @@ fn part1(buffer: []const u8) !u64 {
     std.log.info("{any}", .{ops});
 
     var sum: u64 = 0;
+    var set: std.bit_set.Static(1024) = .empty;
 
     for (ops) |op0| {
         for (ops) |op1| {
             for (ops) |op2| {
                 const value = op2.apply(op1.apply(op0.apply(0)));
+                if (!set.isSet(value)) {
+                    sum += value;
+                    set.set(value);
+                }
             }
         }
     }
 
     return sum;
+}
+
+fn recurse(ops: *const []Button, set: *std.bit_set.Static(10000), acc: u64) u64 {
+    var sum: u64 = 0;
+    for (ops.*) |op| {
+        const value = op.apply(acc);
+        if (value < 10000) {
+            if (!set.isSet(value)) {
+                sum += value;
+                set.set(value);
+                sum += recurse(ops, set, value);
+            }
+        }
+    }
+    return sum;
+}
+
+fn part2(buffer: []const u8) !u64 {
+    const ops = try parseButtons(buffer);
+    defer std.heap.smp_allocator.free(ops);
+
+    var set: std.bit_set.Static(10000) = .empty;
+
+    return recurse(&ops, &set, 0);
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -171,6 +205,9 @@ pub fn main(init: std.process.Init) !void {
 
     const sum = try part1(memmap.memory);
     std.log.info("sum: {d}", .{sum});
+
+    const total = try part2(memmap.memory);
+    std.log.info("total {d}", .{total});
 }
 
 test "[5]" {
